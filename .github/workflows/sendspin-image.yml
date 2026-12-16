@@ -1,0 +1,65 @@
+name: Sendspin image
+on:
+  push:
+    tags: ["sendspin-release-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: sendspin-image
+
+jobs:
+  build:
+    if: github.repository == 'AnnikenYT/LedFx'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/annikenyt/ledfx:sendspin-${{ github.sha }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Build pinned frontend
+        run: bash ledfx_docker/build_sendspin_ui.sh
+      - name: Build headless image
+        run: |
+          docker build --target sendspin -f ledfx_docker/Dockerfile -t "$IMAGE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+      - name: Verify Sendspin artwork in a fresh container
+        run: |
+          docker run -d --name smoke "$IMAGE"
+          trap 'docker logs smoke; docker rm -f smoke' EXIT
+          timeout 90 bash -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" smoke)" = healthy ]; do sleep 2; done'
+          docker exec -i smoke python - < ledfx_docker/check_sendspin.py
+      - name: Push tested image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish multi-platform tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/annikenyt/ledfx:sendspin
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE" -t "$IMAGE-$GITHUB_SHA" \
+            "$IMAGE-$GITHUB_SHA-amd64" "$IMAGE-$GITHUB_SHA-arm64"
+          docker buildx imagetools inspect "$IMAGE"
