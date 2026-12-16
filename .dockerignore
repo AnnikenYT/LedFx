@@ -68,7 +68,8 @@ debug_config
 ledfx.env
 # Misc
 .devcontainer/ledfx-config.yml
-frontend/*.eslintcache
+frontend/*
+!frontend/build/
 *.eslintcache
 
 

@@ -17,6 +17,23 @@ COPY . /app
 RUN --mount=type=cache,id=uv-cache-${TARGETARCH},target=/root/.cache/uv \
     uv sync --no-editable --extra hue
 
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS sendspin
+ENV HOME=/home/ledfx PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 LEDFX_SENDSPIN_ONLY=1
+# The Launchpad plugin imports RtMidi at startup, even without audio devices.
+RUN apt-get update && apt-get install -y --no-install-recommends libasound2t64 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1000 ledfx && useradd --uid 1000 --gid 1000 --create-home ledfx \
+    && install -d -o ledfx -g ledfx /home/ledfx/ledfx-config
+WORKDIR /home/ledfx
+COPY --from=build /app/.venv /app/.venv
+# Built from the pinned frontend submodule by build_sendspin_ui.sh.
+COPY frontend/build/ /app/.venv/lib/python3.12/site-packages/ledfx_frontend/
+USER ledfx
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+    CMD python -c "import json,urllib.request; exit(not json.load(urllib.request.urlopen('http://127.0.0.1:8888/api/info', timeout=4))['features']['sendspin'])"
+EXPOSE 8888/tcp
+ENTRYPOINT ["ledfx", "-c", "/home/ledfx/ledfx-config", "--host", "0.0.0.0"]
+
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runner
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=0
 ARG TARGETARCH

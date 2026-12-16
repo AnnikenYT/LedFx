@@ -112,6 +112,30 @@ When activated, LedFx will:
 4. Feed the audio into the visualization pipeline synchronized with all other sendspin audio end points.
 5. If the connection drops, LedFx will automatically attempt to reconnect with exponential backoff.
 
+## Album gradients in the Sendspin image
+
+Open a virtual's effect and click its **Gradient** swatch. Turn **Album art**
+on to follow the current cover, or off to edit the normal gradient. The manual
+gradient is also the fallback when the cover is unavailable. These choices
+belong to the effect on that virtual and override the global Now Playing
+gradient setting. Effects without an explicit choice follow the global setting.
+
+To rebuild the local image from this fork, use Node 22 and Docker Compose
+from the repository root:
+
+```bash
+git submodule sync frontend
+git submodule update --init frontend
+bash ledfx_docker/build_sendspin_ui.sh
+docker compose -f ledfx_docker/compose.sendspin.local.yml up -d --build --wait
+```
+
+The build uses the pinned commit of the
+[frontend fork](https://github.com/AnnikenYT/LedFx-Frontend).
+The UI is served at
+`http://localhost:8888`. Use the LAN addresses of Music Assistant and WLED
+when configuring them inside the container.
+
 ## Pairing and Security
 
 LedFx currently enables Sendspin **unpaired access** when connecting. No pairing

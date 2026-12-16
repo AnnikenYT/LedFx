@@ -1,0 +1,17 @@
+name: ledfx-sendspin-local
+services:
+  ledfx:
+    build:
+      context: ..
+      dockerfile: ledfx_docker/Dockerfile
+      target: sendspin
+    image: ledfx:sendspin-local
+    ports:
+      - "127.0.0.1:8888:8888"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - config:/home/ledfx/ledfx-config
+
+volumes:
+  config:
