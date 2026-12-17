@@ -128,7 +128,8 @@ Open a virtual's effect and click its **Gradient** swatch. Turn **Album art**
 on to follow the current cover, or off to edit the normal gradient. The manual
 gradient is also the fallback when the cover is unavailable. These choices
 belong to the effect on that virtual and override the global Now Playing
-gradient setting. Effects without an explicit choice follow the global setting.
+gradient setting. Select **Use global setting** to return to automatic updates.
+In this mode, a manual edit stays visible until the next global gradient update.
 
 To rebuild the local image from this fork, use Node 22 and Docker Compose
 from the repository root:
